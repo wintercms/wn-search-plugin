@@ -307,6 +307,25 @@ The callback method may also return `false` to exclude the record from the resul
 }
 ```
 
+## Matching words instead of phrases
+
+The `database` and `collection` engines match the whole query as one phrase by default, as Laravel Scout does, so "kindergarten registration" won't find a page titled "Registration" about kindergarten. Set `search.database.match` (or `SEARCH_DATABASE_MATCH`) to change this:
+
+- `all`: the query is split into words, and every word must appear in one of the searchable columns, in any order.
+- `any`: one word is enough. Use this with relevance scoring (below) to rank the results.
+- `phrase`: the default.
+
+In `all` and `any` modes, the words are lower-cased with accents folded, `search.stop_words` are dropped, plurals are lightly stemmed (`search.stemming`, so "buses" finds "bus"), and each word also matches its synonyms:
+
+```php
+'synonyms' => [
+    ['register', 'registration', 'enrol', 'enroll'],
+    ['bus', 'transportation'],
+],
+```
+
+Synonyms are single words; entries of more than one word are ignored. `Winter\Search\Classes\QueryWords` applies the same rules, so you can use it in your own relevance calculator. Words match as substrings, so a short word may also match inside a longer one; relevance scoring should rank those lower.
+
 ## Result relevancy
 
 By default, results in the Search plugin are not ordered in any particular way to account for the relevancy of the result. While this may be fine in cases where you are using index engines like Algolia or Meilisearch, which have their own relevancy algorithms (or can be configured as such), this may affect the results when using the Database and Collection index engines, which have no relevancy system.
