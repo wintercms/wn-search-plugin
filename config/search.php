@@ -136,6 +136,39 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Database and Collection Engine Matching
+    |--------------------------------------------------------------------------
+    |
+    | By default, the database engine matches the whole query as one phrase,
+    | as Laravel Scout does. Set "match" to "all" to split the query into
+    | words and require every word, or to "any" to require one word.
+    | Relevance scoring can then rank the results.
+    |
+    | In "all" and "any" modes, words are lower-cased with accents folded,
+    | stop words are dropped, plurals are lightly stemmed ("buses" finds
+    | "bus"), and each word also matches its synonyms. Synonyms are groups
+    | of single words that are treated as the same word.
+    |
+    */
+
+    'database' => [
+        'match' => env('SEARCH_DATABASE_MATCH', 'phrase'),
+    ],
+
+    'stemming' => true,
+
+    'stop_words' => [
+        'a', 'an', 'and', 'are', 'at', 'be', 'can', 'do', 'does', 'for', 'from', 'how', 'i', 'in',
+        'is', 'it', 'me', 'my', 'of', 'on', 'or', 'our', 'the', 'there', 'to', 'what', 'when',
+        'where', 'which', 'who', 'why', 'will', 'with', 'you', 'your',
+    ],
+
+    'synonyms' => [
+        // ['register', 'registration', 'enrol', 'enroll'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Core plugin support
     |--------------------------------------------------------------------------
     |

@@ -99,6 +99,10 @@ class Builder extends BaseBuilder
      */
     protected function wordifyQuery($query): array
     {
+        if (in_array(\Winter\Storm\Support\Facades\Config::get('search.database.match', 'phrase'), ['all', 'any'], true)) {
+            return (new QueryWords((string) $query))->words;
+        }
+
         $query = preg_replace('/[% ]+/', ' ', strtolower($query));
 
         return array_map(function ($word) {
