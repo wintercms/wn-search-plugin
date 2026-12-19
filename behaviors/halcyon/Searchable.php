@@ -73,8 +73,8 @@ class Searchable extends BaseSearchable
             return static::$indexProxies[get_class($this->baseModel)];
         }
 
+        // The index is rebuilt when the theme's files change (HalcyonIndex::arraySourceDbNeedsUpdate()).
         HalcyonIndex::setModel($model);
-        HalcyonIndex::needsUpdate();
 
         $index = new HalcyonIndex;
 

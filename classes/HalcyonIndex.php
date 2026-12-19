@@ -231,12 +231,46 @@ class HalcyonIndex extends Model
         }
 
         $modelFile = (new \ReflectionClass(static::class))->getFileName();
+        $builtAt = File::lastModified($this->arraySourceGetDbPath());
 
-        if (File::lastModified($this->arraySourceGetDbPath()) < File::lastModified($modelFile)) {
+        if ($builtAt < File::lastModified($modelFile)) {
             return true;
         }
 
-        return false;
+        // Rebuild when a file of this type changed in the theme (or its parent) since the build.
+        return $this->lastSourceChange() >= $builtAt;
+    }
+
+    /**
+     * The newest modification time of the indexed model's files in the active theme and its
+     * parent theme, including edits made outside the CMS (deploys, git).
+     */
+    protected function lastSourceChange(): int
+    {
+        $className = $this->getBaseModelClass();
+        $theme = Theme::getActiveTheme();
+        if (!$className || !$theme) {
+            return 0;
+        }
+
+        $dirName = (new $className)->getObjectTypeDirName();
+        $paths = [$theme->getPath() . '/' . $dirName];
+        if ($parent = $theme->getConfigValue('parent')) {
+            $paths[] = themes_path($parent . '/' . $dirName);
+        }
+
+        $latest = 0;
+        foreach ($paths as $path) {
+            if (!File::isDirectory($path)) {
+                continue;
+            }
+            $latest = max($latest, File::lastModified($path));
+            foreach (File::allFiles($path) as $file) {
+                $latest = max($latest, $file->getMTime());
+            }
+        }
+
+        return $latest;
     }
 
     /**
