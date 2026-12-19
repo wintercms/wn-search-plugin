@@ -3,6 +3,7 @@
 namespace Winter\Search\Classes;
 
 use Laravel\Scout\Builder as BaseBuilder;
+use Winter\Storm\Support\Facades\Config;
 
 class Builder extends BaseBuilder
 {
@@ -99,7 +100,7 @@ class Builder extends BaseBuilder
      */
     protected function wordifyQuery($query): array
     {
-        if (in_array(\Winter\Storm\Support\Facades\Config::get('search.database.match', 'phrase'), ['all', 'any'], true)) {
+        if (in_array(Config::get('search.database.match', 'phrase'), ['all', 'any'], true)) {
             return (new QueryWords((string) $query))->words;
         }
 

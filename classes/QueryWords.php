@@ -9,8 +9,6 @@ use Winter\Storm\Support\Str;
  * Splits a search query into words for the database and collection engines and for relevance
  * scoring: lower case, accents folded, stop words dropped, light plural stemming, and each word's
  * synonyms from the `search.synonyms` config.
- *
- * @author Winter CMS
  */
 class QueryWords
 {
