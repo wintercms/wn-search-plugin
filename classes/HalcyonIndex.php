@@ -296,7 +296,10 @@ class HalcyonIndex extends Model
                     : $this->arraySourceGetDbPath()
             ];
 
-            static::$connections[$this->getModelIdentifier()] = App::get(ConnectionFactory::class)->make($config);
+            // Named per index: Storm's duplicate query cache is keyed by connection name, so two
+            // unnamed index connections running the same search would share results.
+            static::$connections[$this->getModelIdentifier()] = App::get(ConnectionFactory::class)
+                ->make($config, 'winter-search-' . $this->getModelIdentifier());
 
             if ($this->arraySourceDbNeedsUpdate()) {
                 $this->arraySourceCreateDb();
