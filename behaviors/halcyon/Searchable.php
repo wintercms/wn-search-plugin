@@ -35,6 +35,13 @@ class Searchable extends BaseSearchable
     public static $bootedClasses = [];
 
     /**
+     * @var string|null The Halcyon class most recently given this behaviour. Halcyon's __callStatic
+     * makes a new instance and calls the method on it, so a static search() runs right after its
+     * model is constructed; the shared "called extension class" may by then name HalcyonIndex.
+     */
+    protected static ?string $lastModelClass = null;
+
+    /**
      * Constructor for the behaviour.
      *
      * Attaches listeners to the model.
@@ -45,6 +52,7 @@ class Searchable extends BaseSearchable
     {
         $this->baseModel = $model;
         $this->model = $this->getIndexModel($model);
+        static::$lastModelClass = get_class($model);
 
         if (!in_array(get_class($this->baseModel), static::$bootedClasses)) {
             $this->bootSearchable();
@@ -103,15 +111,13 @@ class Searchable extends BaseSearchable
      */
     public static function search($query = '', $callback = null)
     {
-        $model = static::getCalledExtensionClass();
-        HalcyonIndex::setModel($model);
+        $model = static::$lastModelClass;
+        if (!$model || !is_subclass_of($model, \Winter\Storm\Halcyon\Model::class)) {
+            $model = static::getCalledExtensionClass();
+        }
 
-        return app(Builder::class, [
-            'model' => new $model,
-            'query' => $query,
-            'callback' => $callback,
-            'softDelete'=> static::usesSoftDelete() && Config::get('search.soft_delete', false),
-        ]);
+        // Searches run against the index proxy, as doSearch() does.
+        return (new $model)->doSearch($query, $callback);
     }
 
     /**

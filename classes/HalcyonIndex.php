@@ -6,6 +6,7 @@ use Closure;
 use Cms\Classes\Theme;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\File;
 use Winter\Storm\Database\Connectors\ConnectionFactory;
 use Winter\Storm\Database\Model;
 use Winter\Storm\Database\Traits\ArraySource;
@@ -13,6 +14,7 @@ use Winter\Storm\Database\Traits\Purgeable;
 use Winter\Storm\Exception\ApplicationException;
 use Winter\Storm\Halcyon\Collection;
 use Winter\Storm\Halcyon\Model as HalcyonModel;
+use Winter\Storm\Support\Arr;
 use Winter\Storm\Support\Str;
 
 /**
@@ -71,7 +73,7 @@ class HalcyonIndex extends Model
     /**
      * Base Halcyon model.
      */
-    protected static ?HalcyonModel $baseModel = null;
+    protected static HalcyonModel|string|null $baseModel = null;
 
     /**
      * Identifier used after initialisation.
@@ -169,14 +171,36 @@ class HalcyonIndex extends Model
         $records = [];
 
         $closure(Theme::getActiveTheme(), true)->each(function ($item) use (&$records) {
-            $records[] = [
-                'fileName' => $item->fileName,
-                'title' => $item->title,
-                'content' => $item->content,
-            ];
+            $records[] = static::recordFor($item);
         });
 
         return $records;
+    }
+
+    /**
+     * The index row for one Halcyon record. When the model defines getSearchableArray() (as the
+     * core plugin support and plugins extending it do), its "title" is the title and every other
+     * value is searchable content; otherwise the record's own title and content are used.
+     */
+    protected static function recordFor(HalcyonModel $item): array
+    {
+        if ($item->methodExists('getSearchableArray')) {
+            $data = (array) $item->getSearchableArray();
+            $title = (string) ($data['title'] ?? $item->title);
+            unset($data['title'], $data['fileName']);
+            $content = implode(' ', array_map(
+                fn ($value) => is_scalar($value) ? strip_tags(str_replace('<', ' <', (string) $value)) : '',
+                Arr::flatten($data)
+            ));
+
+            return ['fileName' => $item->fileName, 'title' => $title, 'content' => trim(preg_replace('/\s+/u', ' ', $content))];
+        }
+
+        return [
+            'fileName' => $item->fileName,
+            'title' => $item->title,
+            'content' => $item->content,
+        ];
     }
 
     /**
