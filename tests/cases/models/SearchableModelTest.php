@@ -38,4 +38,16 @@ class SearchableModelTest extends PluginTestCase
 
         $this->assertEquals($recordIds[4], $result->id);
     }
+
+    public function testSavingAndDeletingSyncThroughTheObserver()
+    {
+        SearchableModel::truncate();
+        $record = SearchableModel::factory()->create(['title' => 'Before']);
+
+        $record->update(['title' => 'After']);
+        $this->assertSame(1, SearchableModel::search('After')->get()->count());
+
+        $record->delete();
+        $this->assertSame(0, SearchableModel::search('After')->get()->count());
+    }
 }

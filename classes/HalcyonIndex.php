@@ -6,6 +6,7 @@ use Closure;
 use Cms\Classes\Theme;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\File;
 use Winter\Storm\Database\Connectors\ConnectionFactory;
 use Winter\Storm\Database\Model;
 use Winter\Storm\Database\Traits\ArraySource;
@@ -13,6 +14,7 @@ use Winter\Storm\Database\Traits\Purgeable;
 use Winter\Storm\Exception\ApplicationException;
 use Winter\Storm\Halcyon\Collection;
 use Winter\Storm\Halcyon\Model as HalcyonModel;
+use Winter\Storm\Support\Arr;
 use Winter\Storm\Support\Str;
 
 /**
@@ -71,7 +73,7 @@ class HalcyonIndex extends Model
     /**
      * Base Halcyon model.
      */
-    protected static ?HalcyonModel $baseModel = null;
+    protected static HalcyonModel|string|null $baseModel = null;
 
     /**
      * Identifier used after initialisation.
@@ -169,14 +171,36 @@ class HalcyonIndex extends Model
         $records = [];
 
         $closure(Theme::getActiveTheme(), true)->each(function ($item) use (&$records) {
-            $records[] = [
-                'fileName' => $item->fileName,
-                'title' => $item->title,
-                'content' => $item->content,
-            ];
+            $records[] = static::recordFor($item);
         });
 
         return $records;
+    }
+
+    /**
+     * The index row for one Halcyon record. When the model defines getSearchableArray() (as the
+     * core plugin support and plugins extending it do), its "title" is the title and every other
+     * value is searchable content; otherwise the record's own title and content are used.
+     */
+    protected static function recordFor(HalcyonModel $item): array
+    {
+        if ($item->methodExists('getSearchableArray')) {
+            $data = (array) $item->getSearchableArray();
+            $title = (string) ($data['title'] ?? $item->title);
+            unset($data['title'], $data['fileName']);
+            $content = implode(' ', array_map(
+                fn ($value) => is_scalar($value) ? strip_tags(str_replace('<', ' <', (string) $value)) : '',
+                Arr::flatten($data)
+            ));
+
+            return ['fileName' => $item->fileName, 'title' => $title, 'content' => trim(preg_replace('/\s+/u', ' ', $content))];
+        }
+
+        return [
+            'fileName' => $item->fileName,
+            'title' => $item->title,
+            'content' => $item->content,
+        ];
     }
 
     /**
@@ -207,12 +231,46 @@ class HalcyonIndex extends Model
         }
 
         $modelFile = (new \ReflectionClass(static::class))->getFileName();
+        $builtAt = File::lastModified($this->arraySourceGetDbPath());
 
-        if (File::lastModified($this->arraySourceGetDbPath()) < File::lastModified($modelFile)) {
+        if ($builtAt < File::lastModified($modelFile)) {
             return true;
         }
 
-        return false;
+        // Rebuild when a file of this type changed in the theme (or its parent) since the build.
+        return $this->lastSourceChange() >= $builtAt;
+    }
+
+    /**
+     * The newest modification time of the indexed model's files in the active theme and its
+     * parent theme, including edits made outside the CMS (deploys, git).
+     */
+    protected function lastSourceChange(): int
+    {
+        $className = $this->getBaseModelClass();
+        $theme = Theme::getActiveTheme();
+        if (!$className || !$theme) {
+            return 0;
+        }
+
+        $dirName = (new $className)->getObjectTypeDirName();
+        $paths = [$theme->getPath() . '/' . $dirName];
+        if ($parent = $theme->getConfigValue('parent')) {
+            $paths[] = themes_path($parent . '/' . $dirName);
+        }
+
+        $latest = 0;
+        foreach ($paths as $path) {
+            if (!File::isDirectory($path)) {
+                continue;
+            }
+            $latest = max($latest, File::lastModified($path));
+            foreach (File::allFiles($path) as $file) {
+                $latest = max($latest, $file->getMTime());
+            }
+        }
+
+        return $latest;
     }
 
     /**
@@ -238,7 +296,10 @@ class HalcyonIndex extends Model
                     : $this->arraySourceGetDbPath()
             ];
 
-            static::$connections[$this->getModelIdentifier()] = App::get(ConnectionFactory::class)->make($config);
+            // Named per index: Storm's duplicate query cache is keyed by connection name, so two
+            // unnamed index connections running the same search would share results.
+            static::$connections[$this->getModelIdentifier()] = App::get(ConnectionFactory::class)
+                ->make($config, 'winter-search-' . $this->getModelIdentifier());
 
             if ($this->arraySourceDbNeedsUpdate()) {
                 $this->arraySourceCreateDb();

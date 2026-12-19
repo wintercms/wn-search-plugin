@@ -60,6 +60,7 @@ class CorePluginManager
                         'title' => $model->getViewBag()->title,
                         'meta_title' => $model->getViewBag()->meta_title ?? '',
                         'meta_description' => $model->getViewBag()->meta_description ?? '',
+                        'content' => $model->markup ?? '',
                     ];
                 },
                 'record' => function ($model) {
@@ -109,7 +110,7 @@ class CorePluginManager
             }
             // Skip disabled modules or plugins
             if (!$this->isEnabled($config['type'], $config['code'])) {
-                return;
+                continue;
             }
 
             $config['model']::extend(function ($model) use ($config) {

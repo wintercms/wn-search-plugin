@@ -117,6 +117,36 @@ class Searchable extends ExtensionBase
     }
 
     /**
+     * Make the given models searchable now, without the queue.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection  $models
+     * @return void
+     */
+    public function syncMakeSearchable($models)
+    {
+        if ($models->isEmpty()) {
+            return;
+        }
+
+        return $models->first()->makeSearchableUsing($models)->first()->searchableUsing()->update($models);
+    }
+
+    /**
+     * Remove the given models from the search index now, without the queue.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection  $models
+     * @return void
+     */
+    public function syncRemoveFromSearch($models)
+    {
+        if ($models->isEmpty()) {
+            return;
+        }
+
+        return $models->first()->searchableUsing()->delete($models);
+    }
+
+    /**
      * Dispatch the job to make the given models unsearchable.
      *
      * @param  \Illuminate\Database\Eloquent\Collection  $models
@@ -247,7 +277,27 @@ class Searchable extends ExtensionBase
      */
     public function searchableSync()
     {
-        $this->model->newCollection([$this])->searchableSync();
+        $this->model->newCollection([$this->model])->searchableSync();
+    }
+
+    /**
+     * Remove the given model instance from the search index.
+     *
+     * @return void
+     */
+    public function unsearchable()
+    {
+        $this->model->newCollection([$this->model])->unsearchable();
+    }
+
+    /**
+     * Synchronously remove the given model instance from the search index.
+     *
+     * @return void
+     */
+    public function unsearchableSync()
+    {
+        $this->model->newCollection([$this->model])->unsearchableSync();
     }
 
     /**
