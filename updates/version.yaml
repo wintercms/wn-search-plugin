@@ -4,3 +4,5 @@
     - Added an automated test workflow to run the plugin's unit tests against PHP 8.1 to 8.4.
     - Documented the result relevancy API - getWithRelevance() and firstRelevant() - in the README.
     - Fixed the build status badge in the README.
+"1.0.2":
+    - Allow composer/installers ^2.4, which fixes the GHSA-cq4x-wmwc-7frq path traversal advisory that makes Composer block the 1.x versions.
